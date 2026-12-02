@@ -2,6 +2,17 @@
 
 Versions de l'application mobile (indépendantes de celles du jeu PC).
 
+## 1.1.1
+
+### Corrections
+- Le combat de démonstration de l'écran d'accueil affiche à nouveau ses effets : traînées,
+  étincelles des chocs et des duels, coups spéciaux et toupies gelées ou sonnées.
+
+### Licence
+- Le code du jeu est publié sous licence **MIT**. Les composants tiers (Kotlin, AndroidX,
+  polices Chakra Petch et Rajdhani) sont listés dans `THIRD-PARTY-NOTICES.md` et leurs licences
+  sont consultables dans le jeu (Aide > Licences).
+
 ## 1.1.0
 
 ### Nouveautés
