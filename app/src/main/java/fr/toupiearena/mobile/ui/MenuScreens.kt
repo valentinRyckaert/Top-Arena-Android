@@ -1,5 +1,9 @@
 package fr.toupiearena.mobile.ui
 
+import fr.toupiearena.mobile.ui.art.drawStatus
+import fr.toupiearena.mobile.ui.art.drawProjectiles
+import fr.toupiearena.mobile.ui.art.ToScreen
+import fr.toupiearena.mobile.ui.art.BattleEffects
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -174,17 +178,21 @@ private fun PlayChoice(icon: HoloIcon, title: String, sub: String, extra: (@Comp
 private fun MenuBattle(app: AppController, modifier: Modifier) {
     var battle by remember { mutableStateOf(newMenuBattle(app)) }
     var frame by remember { mutableLongStateOf(0L) }
+    val effects = remember { BattleEffects() } // Traînées et étincelles, comme en combat.
     LaunchedEffect(Unit) {
         var last = 0L; var pause = 0.0
         while (true) withFrameNanos { now ->
             val dt = if (last == 0L) 0.016 else min(0.05, (now - last) / 1e9); last = now
             val (b, bots) = battle
-            if (b.isFinished) { pause -= dt; if (pause <= 0.0) battle = newMenuBattle(app) }
-            else {
+            if (b.isFinished) {
+                effects.update(dt, emptyList(), b.spinners, b.duel, false) // Fin des étincelles.
+                pause -= dt
+                if (pause <= 0.0) { battle = newMenuBattle(app); effects.reset() }
+            } else {
                 bots.forEach { it.update(b, dt) }
                 b.advance(dt)
-                b.takeImpacts()
-                if (b.isFinished) pause = 1.5 else if (b.elapsed > 60.0) battle = newMenuBattle(app)
+                effects.update(dt, b.takeImpacts(), b.spinners, b.duel, true)
+                if (b.isFinished) pause = 1.5 else if (b.elapsed > 60.0) { battle = newMenuBattle(app); effects.reset() }
             }
             frame = now
         }
@@ -201,13 +209,18 @@ private fun MenuBattle(app: AppController, modifier: Modifier) {
             frame // Redessin à chaque image.
             val geo = b.geometry
             val k = min(size.width, size.height) / 2 * 0.9f / geo.radius.toFloat()
-            fun toScreen(v: Vec2) = Offset(center.x + v.x.toFloat() * k, center.y + v.y.toFloat() * k)
+            val toScreen: ToScreen = { v -> Offset(center.x + v.x.toFloat() * k, center.y + v.y.toFloat() * k) }
+            val radius = b.config.topRadius.toFloat() * k
+            with(effects) { drawTrails(b.spinners, toScreen, radius) }
+            drawProjectiles(b.projectiles, toScreen, k, b.config.topRadius.toFloat(), geo.radius.toFloat(), b.elapsed)
             b.spinners.forEachIndexed { i, s: Spinner ->
                 if (s.status == Spinner.Status.RingOut && b.isFinished) return@forEachIndexed
                 var p = toScreen(s.position)
                 if (b.duel.sideOf(i) >= 0) { val t = b.elapsed * 60.0 + i * 1.7; p += Offset(kotlin.math.sin(t * 1.3).toFloat(), kotlin.math.cos(t * 1.7).toFloat()) * (b.config.topRadius.toFloat() * k * 0.06f) }
-                paintTop(s.top, p, b.config.topRadius.toFloat() * k, s.angle.toFloat(), if (s.isDashing || s.isBoosted) 1f else 0f, if (s.isActive) 1f else 0.5f)
+                paintTop(s.top, p, radius, s.angle.toFloat(), if (s.isDashing || s.isBoosted) 1f else 0f, if (s.isActive) 1f else 0.5f)
+                drawStatus(s, p, radius, b.elapsed)
             }
+            with(effects) { drawSparks(toScreen, radius, k) }
         }
     }
 }
